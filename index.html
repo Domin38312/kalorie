@@ -44,8 +44,15 @@ summary span{flex:1}
 details p{margin:.5rem 0 0;color:var(--mut);white-space:pre-line}
 li button{border:0;color:var(--mut);padding:.4rem}
 .mut{color:var(--mut)}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.75rem}
+nav button[aria-current]{background:var(--ink);color:var(--bg)}
+#add input{grid-column:1/-1}
+#msg{white-space:pre-line}
+[hidden]{display:none!important}
 </style></head><body><main>
 <h1>Licznik kalorii</h1>
+<nav><button type="button" id="t1" aria-current="page">Dzisiaj</button><button type="button" id="t2">Dodaj produkt</button></nav>
+<div id="home">
 <section id="sum">
 <div class="total"><div id="left"></div><div id="lbl"></div></div>
 <progress id="bar" max="2000" value="0" aria-label="Wykorzystany cel"></progress>
@@ -63,6 +70,22 @@ li button{border:0;color:var(--mut);padding:.4rem}
 <h2>Dzisiaj</h2>
 <ul id="list"></ul>
 <p id="empty" class="mut">Nic tu jeszcze nie ma. Dodaj pierwszy posiłek.</p>
+</div>
+<div id="addScreen" hidden>
+<h2>Nowy produkt (na 100 g)</h2>
+<form id="add">
+<input id="pn" placeholder="Nazwa" aria-label="Nazwa" maxlength="60" required>
+<input id="pk" inputmode="decimal" placeholder="Kalorie (kcal)" aria-label="Kalorie" required>
+<input id="pb" inputmode="decimal" placeholder="Białko (g)" aria-label="Białko" required>
+<input id="pw" inputmode="decimal" placeholder="Węglowodany (g)" aria-label="Węglowodany" required>
+<input id="pt" inputmode="decimal" placeholder="Tłuszcze (g)" aria-label="Tłuszcze" required>
+<h2 style="grid-column:1/-1;margin:.5rem 0 0">Połączenie z GitHubem</h2>
+<input id="repo" placeholder="nazwa-użytkownika/repozytorium" aria-label="Repozytorium" autocapitalize="off" required>
+<input id="token" type="password" placeholder="Token GitHub" aria-label="Token GitHub" autocomplete="off" required>
+<button id="saveBtn">Zapisz produkt</button>
+</form>
+<p id="msg" role="status"></p>
+</div>
 </main>
 <script src="produkty.js"></script>
 <script>
@@ -113,6 +136,43 @@ $('f').onsubmit=e=>{
 $('goal').onchange=e=>{const g=Math.round(+e.target.value); if(g>0){s.goal=g;save()} render()};
 document.addEventListener('visibilitychange',render);
 render();
+
+const tab=add=>{$('home').hidden=add;$('addScreen').hidden=!add;$(add?'t2':'t1').setAttribute('aria-current','page');$(add?'t1':'t2').removeAttribute('aria-current')};
+$('t1').onclick=()=>tab(false); $('t2').onclick=()=>tab(true);
+const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const guess=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]+'/'+location.pathname.split('/')[1]:'';
+$('repo').value=get('gh-repo')||guess; $('token').value=get('gh-token');
+const dec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const enc=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+$('add').onsubmit=async e=>{
+  e.preventDefault();
+  const name=$('pn').value.trim(), v=['pk','pb','pw','pt'].map(i=>Number($(i).value.trim().replace(',','.')||NaN));
+  const say=t=>$('msg').textContent=t;
+  if(!name||v.some(x=>!(x>=0))||v[0]>900||v.slice(1).some(x=>x>100))return say('Sprawdź dane: kalorie 0–900, pozostałe wartości 0–100 g.');
+  if(P.some(p=>p[0].toLowerCase()===name.toLowerCase()))return say('Produkt o tej nazwie już jest na liście.');
+  const repo=$('repo').value.trim(), token=$('token').value.trim();
+  const url='https://api.github.com/repos/'+repo+'/contents/produkty.js';
+  const headers={Authorization:'Bearer '+token,Accept:'application/vnd.github+json'};
+  $('saveBtn').disabled=true; say('Zapisuję…');
+  try{
+    const r=await fetch(url,{headers,cache:'no-store'});
+    if(!r.ok)throw r.status;
+    const file=await r.json(), text=dec(file.content), end=text.lastIndexOf('];');
+    if(end<0)throw 'format';
+    let head=text.slice(0,end).trimEnd();
+    if(!/[\[,]$/.test(head))head+=',';
+    const out=head+'\n  '+JSON.stringify([name,...v])+',\n'+text.slice(end);
+    const w=await fetch(url,{method:'PUT',headers,body:JSON.stringify({message:'Nowy produkt: '+name,content:enc(out),sha:file.sha})});
+    if(!w.ok)throw w.status;
+    try{localStorage.setItem('gh-repo',repo);localStorage.setItem('gh-token',token)}catch(x){}
+    P.push([name,...v]); $('prod').add(new Option(name,P.length-1));
+    ['pn','pk','pb','pw','pt'].forEach(i=>$(i).value='');
+    say('Zapisano. Produkt jest już na liście.');
+  }catch(x){
+    say('Nie udało się zapisać. '+({401:'Token jest błędny lub wygasł.',403:'Token nie ma uprawnienia do zapisu.',404:'Sprawdź nazwę repozytorium i dostęp tokenu.',409:'Plik właśnie się zmienił, spróbuj ponownie.',format:'W produkty.js brakuje końcowego ];'}[x]||'Sprawdź internet i spróbuj ponownie.'));
+  }
+  $('saveBtn').disabled=false;
+};
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
 </body></html>
