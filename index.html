@@ -44,14 +44,15 @@ summary span{flex:1}
 details p{margin:.5rem 0 0;color:var(--mut);white-space:pre-line}
 li button{border:0;color:var(--mut);padding:.4rem}
 .mut{color:var(--mut)}
-nav{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.75rem}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:.75rem}
+#histList details{padding:.6rem 0;border-bottom:1px solid var(--ink)}
 nav button[aria-current]{background:var(--ink);color:var(--bg)}
 #add input{grid-column:1/-1}
 #msg{white-space:pre-line}
 [hidden]{display:none!important}
 </style></head><body><main>
 <h1>Licznik kalorii</h1>
-<nav><button type="button" id="t1" aria-current="page">Dzisiaj</button><button type="button" id="t2">Dodaj produkt</button></nav>
+<nav><button type="button" id="t1" aria-current="page">Dzisiaj</button><button type="button" id="t2">Dodaj produkt</button><button type="button" id="t3">Historia</button></nav>
 <div id="home">
 <section id="sum">
 <div class="total"><div id="left"></div><div id="lbl"></div></div>
@@ -79,13 +80,11 @@ nav button[aria-current]{background:var(--ink);color:var(--bg)}
 <input id="pb" inputmode="decimal" placeholder="Białko (g)" aria-label="Białko" required>
 <input id="pw" inputmode="decimal" placeholder="Węglowodany (g)" aria-label="Węglowodany" required>
 <input id="pt" inputmode="decimal" placeholder="Tłuszcze (g)" aria-label="Tłuszcze" required>
-<h2 style="grid-column:1/-1;margin:.5rem 0 0">Połączenie z GitHubem</h2>
-<input id="repo" placeholder="nazwa-użytkownika/repozytorium" aria-label="Repozytorium" autocapitalize="off" required>
-<input id="token" type="password" placeholder="Token GitHub" aria-label="Token GitHub" autocomplete="off" required>
 <button id="saveBtn">Zapisz produkt</button>
 </form>
 <p id="msg" role="status"></p>
 </div>
+<div id="histScreen" hidden><h2>Historia</h2><div id="histList"></div></div>
 </main>
 <script src="produkty.js"></script>
 <script>
@@ -94,7 +93,7 @@ const today=()=>new Date().toLocaleDateString('sv');
 let s={goal:2000,day:today(),items:[]};
 try{s=Object.assign(s,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
-const fresh=()=>{if(s.day!==today()){s.day=today();s.items=[];save()}};
+const fresh=()=>{if(s.day!==today()){if(s.items.length){s.history=s.history||{};s.history[s.day]=s.items}s.day=today();s.items=[];save()}};
 function render(){
   fresh();
   const sum=s.items.reduce((a,i)=>a+i.k,0), left=s.goal-sum;
@@ -120,58 +119,55 @@ const P=typeof PRODUKTY==='undefined'?[]:PRODUKTY;
 if(!P.length)alert('Nie udało się wczytać listy produktów. Sprawdź plik produkty.js.');
 // makro pozycji: [białko, tłuszcze, węglowodany] na 100 g
 const macro=p=>p&&[p[2],p[4],p[3]];
+s.prods=s.prods||[]; P.push(...s.prods);
 s.items.forEach(it=>{if(!it.m&&P[it.p])it.m=macro(P[it.p])});
 const info=it=>{const m=it.m;if(!m)return 'Brak danych o białku, tłuszczach i węglowodanach dla tej pozycji.';const f=v=>(v*it.g/100).toLocaleString('pl',{maximumFractionDigits:1})+' g';return 'Białko: '+f(m[0])+'\nTłuszcze: '+f(m[1])+'\nWęglowodany: '+f(m[2])};
 P.forEach(([n],i)=>$('prod').add(new Option(n,i)));
-const calc=()=>{const p=P[$('prod').value],g=+$('grams').value;if($('prod').value)$('kcal').value=g>0?Math.round(p[1]*g/100):''};
-const mode=()=>{const own=!$('prod').value;$('name').hidden=!own;$('name').required=own;$('grams').hidden=own;$('grams').required=!own;$('kcal').readOnly=!own;$('kcal').style.gridColumn=own?'1/-1':'';$('kcal').min=own?1:0;$('grams').value='';$('kcal').value=''};
+const isP=()=>/^\d+$/.test($('prod').value);
+s.dishes=s.dishes||[];
+const group=document.createElement('optgroup'); group.label='Moje dania';
+const showDishes=()=>{group.replaceChildren(...s.dishes.map((d,i)=>new Option(d[0]+' ('+d[1]+' kcal)','d'+i)));if(s.dishes.length)$('prod').add(group)};
+showDishes();
+const calc=()=>{const p=P[$('prod').value],g=+$('grams').value;if(isP())$('kcal').value=g>0?Math.round(p[1]*g/100):''};
+const mode=()=>{const own=!isP();$('name').hidden=!own;$('name').required=own;$('grams').hidden=own;$('grams').required=!own;$('kcal').readOnly=!own;$('kcal').style.gridColumn=own?'1/-1':'';$('kcal').min=own?1:0;$('grams').value='';$('kcal').value='';const d=s.dishes[$('prod').value.slice(1)];$('name').value=own&&d?d[0]:'';if(own&&d)$('kcal').value=d[1]};
 $('prod').onchange=mode; $('grams').oninput=calc; mode();
 $('f').onsubmit=e=>{
   e.preventDefault(); fresh();
   const p=P[$('prod').value], g=+$('grams').value;
-  const n=$('prod').value?p[0]+', '+g+' g':$('name').value.trim(), k=Math.round(+$('kcal').value);
+  const n=isP()?p[0]+', '+g+' g':$('name').value.trim(), k=Math.round(+$('kcal').value);
   if(!n||!(k>=0))return;
-  s.items.push($('prod').value?{n,k,g,m:macro(p)}:{n,k}); save(); e.target.reset(); mode(); render();
+  const own=!isP();
+  s.items.push(!own?{n,k,g,m:macro(p)}:{n,k});
+  if(own){const i=s.dishes.findIndex(d=>d[0].toLowerCase()===n.toLowerCase());if(i<0)s.dishes.push([n,k]);else s.dishes[i]=[n,k]} save(); showDishes(); e.target.reset(); mode(); render();
 };
 $('goal').onchange=e=>{const g=Math.round(+e.target.value); if(g>0){s.goal=g;save()} render()};
 document.addEventListener('visibilitychange',render);
 render();
 
-const tab=add=>{$('home').hidden=add;$('addScreen').hidden=!add;$(add?'t2':'t1').setAttribute('aria-current','page');$(add?'t1':'t2').removeAttribute('aria-current')};
-$('t1').onclick=()=>tab(false); $('t2').onclick=()=>tab(true);
-const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
-const guess=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]+'/'+location.pathname.split('/')[1]:'';
-$('repo').value=get('gh-repo')||guess; $('token').value=get('gh-token');
-const dec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0)));
-const enc=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t)));
-$('add').onsubmit=async e=>{
+const showHist=()=>{
+  const days=Object.keys(s.history||{}).sort().reverse();
+  $('histList').replaceChildren(...days.map(day=>{
+    const items=s.history[day],d=document.createElement('details'),h=document.createElement('summary'),a=document.createElement('span'),b=document.createElement('strong'),t=document.createElement('p');
+    const tot=[0,0,0]; items.forEach(it=>{if(it.m)it.m.forEach((v,j)=>tot[j]+=v*it.g/100)});
+    const f=v=>v.toLocaleString('pl',{maximumFractionDigits:1})+' g';
+    a.textContent=day.split('-').reverse().join('.'); b.textContent=items.reduce((x,i)=>x+i.k,0)+' kcal';
+    t.textContent='Białko: '+f(tot[0])+'\nWęglowodany: '+f(tot[2])+'\nTłuszcze: '+f(tot[1])+(items.some(i=>!i.m)?'\n(bez pozycji bez tych danych)':'')+'\n\n'+items.map(i=>i.n+': '+i.k+' kcal').join('\n');
+    h.append(a,b); d.append(h,t); return d;
+  }));
+  if(!days.length)$('histList').textContent='Historia pojawi się od następnego dnia.';
+};
+const tab=id=>{[['t1','home'],['t2','addScreen'],['t3','histScreen']].forEach(([t,p])=>{$(p).hidden=t!==id;t===id?$(t).setAttribute('aria-current','page'):$(t).removeAttribute('aria-current')});render();if(id==='t3')showHist()};
+['t1','t2','t3'].forEach(t=>$(t).onclick=()=>tab(t));
+try{localStorage.removeItem('gh-token');localStorage.removeItem('gh-repo')}catch(e){}
+$('add').onsubmit=e=>{
   e.preventDefault();
   const name=$('pn').value.trim(), v=['pk','pb','pw','pt'].map(i=>Number($(i).value.trim().replace(',','.')||NaN));
   const say=t=>$('msg').textContent=t;
   if(!name||v.some(x=>!(x>=0))||v[0]>900||v.slice(1).some(x=>x>100))return say('Sprawdź dane: kalorie 0–900, pozostałe wartości 0–100 g.');
   if(P.some(p=>p[0].toLowerCase()===name.toLowerCase()))return say('Produkt o tej nazwie już jest na liście.');
-  const repo=$('repo').value.trim(), token=$('token').value.trim();
-  const url='https://api.github.com/repos/'+repo+'/contents/produkty.js';
-  const headers={Authorization:'Bearer '+token,Accept:'application/vnd.github+json'};
-  $('saveBtn').disabled=true; say('Zapisuję…');
-  try{
-    const r=await fetch(url,{headers,cache:'no-store'});
-    if(!r.ok)throw r.status;
-    const file=await r.json(), text=dec(file.content), end=text.lastIndexOf('];');
-    if(end<0)throw 'format';
-    let head=text.slice(0,end).trimEnd();
-    if(!/[\[,]$/.test(head))head+=',';
-    const out=head+'\n  '+JSON.stringify([name,...v])+',\n'+text.slice(end);
-    const w=await fetch(url,{method:'PUT',headers,body:JSON.stringify({message:'Nowy produkt: '+name,content:enc(out),sha:file.sha})});
-    if(!w.ok)throw w.status;
-    try{localStorage.setItem('gh-repo',repo);localStorage.setItem('gh-token',token)}catch(x){}
-    P.push([name,...v]); $('prod').add(new Option(name,P.length-1));
-    ['pn','pk','pb','pw','pt'].forEach(i=>$(i).value='');
-    say('Zapisano. Produkt jest już na liście.');
-  }catch(x){
-    say('Nie udało się zapisać. '+({401:'Token jest błędny lub wygasł.',403:'Token nie ma uprawnienia do zapisu.',404:'Sprawdź nazwę repozytorium i dostęp tokenu.',409:'Plik właśnie się zmienił, spróbuj ponownie.',format:'W produkty.js brakuje końcowego ];'}[x]||'Sprawdź internet i spróbuj ponownie.'));
-  }
-  $('saveBtn').disabled=false;
+  s.prods.push([name,...v]); save();
+  P.push([name,...v]); $('prod').add(new Option(name,P.length-1));
+  e.target.reset(); say('Zapisano. Produkt jest już na liście.');
 };
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
