@@ -50,6 +50,20 @@ nav button[aria-current]{background:var(--ink);color:var(--bg)}
 #add input{grid-column:1/-1}
 #msg{white-space:pre-line}
 [hidden]{display:none!important}
+:root{--card:#fff;--p:#2f6fd6;--c:#e59a12;--t:#d6477a}
+body{background:linear-gradient(160deg,#e3f6e8,#fff3da 55%,#fde7ef) fixed}
+h1{color:var(--acc)}
+#sum,#f,#add,#list,#histList,#chart{background:var(--card);color:var(--ink);border-radius:14px;padding:.75rem;box-shadow:0 2px 10px #1f7a4d22}
+#list:empty{display:none}
+input,select,button{border-radius:10px;border-color:var(--acc)}
+nav button[aria-current],form button{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+li button{color:var(--over)}
+progress{border-radius:8px;overflow:hidden}
+#mbar{display:flex;height:.9rem;border-radius:8px;overflow:hidden;margin-top:.5rem;background:#8884}
+#chart{display:flex;align-items:flex-end;gap:.4rem;margin:.75rem 0;font-size:.7rem;text-align:center}
+#chart div{flex:1;min-width:0}
+#chart i{display:block;background:var(--acc);border-radius:6px 6px 0 0;margin:2px 0}
+@media(prefers-color-scheme:dark){:root{--card:#1b2721}body{background:linear-gradient(160deg,#0f2318,#1f1c12 55%,#25141c) fixed}}
 </style></head><body><main>
 <h1>Licznik kalorii</h1>
 <nav><button type="button" id="t1" aria-current="page">Dzisiaj</button><button type="button" id="t2">Dodaj produkt</button><button type="button" id="t3">Historia</button></nav>
@@ -58,6 +72,7 @@ nav button[aria-current]{background:var(--ink);color:var(--bg)}
 <div class="total"><div id="left"></div><div id="lbl"></div></div>
 <progress id="bar" max="2000" value="0" aria-label="Wykorzystany cel"></progress>
 <div class="row"><span id="eaten"></span><label>Cel <input id="goal" type="number" min="1" inputmode="numeric"></label></div>
+<div id="mbar" aria-hidden="true"></div>
 <div id="macros" class="mut" style="white-space:pre-line;margin-top:.5rem"></div>
 </section>
 <h2>Dodaj posiłek</h2>
@@ -85,7 +100,7 @@ nav button[aria-current]{background:var(--ink);color:var(--bg)}
 </form>
 <p id="msg" role="status"></p>
 </div>
-<div id="histScreen" hidden><h2>Historia</h2><div id="histList"></div></div>
+<div id="histScreen" hidden><h2>Historia</h2><div id="chart"></div><div id="histList"></div></div>
 </main>
 <script src="produkty.js"></script>
 <script>
@@ -105,7 +120,8 @@ function render(){
   $('eaten').textContent='Zjedzone: '+sum+' kcal';
   const tot=[0,0,0]; s.items.forEach(it=>{if(it.m)it.m.forEach((v,j)=>tot[j]+=v*it.g/100)});
   const fm=v=>v.toLocaleString('pl',{maximumFractionDigits:1})+' g';
-  $('macros').textContent='Białko: '+fm(tot[0])+'\nWęglowodany: '+fm(tot[2])+'\nTłuszcze: '+fm(tot[1])+(s.items.some(it=>!it.m)?'\nBez pozycji, dla których brak tych danych.':'');
+  $('mbar').replaceChildren(...[[tot[0],'--p'],[tot[2],'--c'],[tot[1],'--t']].map(([v,c])=>{const i=document.createElement('i');i.style.cssText='flex:'+v+' 0 0;background:var('+c+')';return i}));
+  $('macros').textContent='🔵 Białko: '+fm(tot[0])+'\n🟠 Węglowodany: '+fm(tot[2])+'\n🔴 Tłuszcze: '+fm(tot[1])+(s.items.some(it=>!it.m)?'\nBez pozycji, dla których brak tych danych.':'');
   $('goal').value=s.goal;
   $('empty').hidden=s.items.length>0;
   $('list').replaceChildren(...s.items.map((it,n)=>{
@@ -166,7 +182,18 @@ const showHist=()=>{
   }));
   if(!days.length)$('histList').textContent='Historia pojawi się od następnego dnia.';
 };
-const tab=id=>{[['t1','home'],['t2','addScreen'],['t3','histScreen']].forEach(([t,p])=>{$(p).hidden=t!==id;t===id?$(t).setAttribute('aria-current','page'):$(t).removeAttribute('aria-current')});render();if(id==='t3')showHist()};
+const drawChart=()=>{
+  const all={...(s.history||{}),[s.day]:s.items};
+  const rows=Object.keys(all).sort().slice(-7).map(d=>[d,all[d].reduce((a,i)=>a+i.k,0)]);
+  const max=Math.max(s.goal,...rows.map(r=>r[1]));
+  $('chart').replaceChildren(...rows.map(([d,k])=>{
+    const c=document.createElement('div'),v=document.createElement('span'),bar=document.createElement('i'),l=document.createElement('span');
+    v.textContent=k; l.textContent=d.slice(8)+'.'+d.slice(5,7);
+    bar.style.height=(k/max*7)+'rem'; if(k>s.goal)bar.style.background='var(--over)';
+    c.append(v,bar,l); return c;
+  }));
+};
+const tab=id=>{[['t1','home'],['t2','addScreen'],['t3','histScreen']].forEach(([t,p])=>{$(p).hidden=t!==id;t===id?$(t).setAttribute('aria-current','page'):$(t).removeAttribute('aria-current')});render();if(id==='t3'){showHist();drawChart()}};
 ['t1','t2','t3'].forEach(t=>$(t).onclick=()=>tab(t));
 try{localStorage.removeItem('gh-token');localStorage.removeItem('gh-repo')}catch(e){}
 $('add').onsubmit=e=>{
