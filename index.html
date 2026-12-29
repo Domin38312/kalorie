@@ -64,6 +64,7 @@ li button{border:0;color:var(--mut);padding:.4rem}
 <ul id="list"></ul>
 <p id="empty" class="mut">Nic tu jeszcze nie ma. Dodaj pierwszy posiłek.</p>
 </main>
+<script src="produkty.js"></script>
 <script>
 const $=id=>document.getElementById(id), KEY='kcal-v1';
 const today=()=>new Date().toLocaleDateString('sv');
@@ -79,9 +80,9 @@ function render(){
   $('sum').className=left<0?'over':'';
   $('bar').max=s.goal; $('bar').value=Math.min(sum,s.goal);
   $('eaten').textContent='Zjedzone: '+sum+' kcal';
-  const tot=[0,0,0]; s.items.forEach(it=>{if(M[it.p])M[it.p].forEach((v,j)=>tot[j]+=v*it.g/100)});
+  const tot=[0,0,0]; s.items.forEach(it=>{if(it.m)it.m.forEach((v,j)=>tot[j]+=v*it.g/100)});
   const fm=v=>v.toLocaleString('pl',{maximumFractionDigits:1})+' g';
-  $('macros').textContent='Białko: '+fm(tot[0])+'\nWęglowodany: '+fm(tot[2])+'\nTłuszcze: '+fm(tot[1])+(s.items.some(it=>!M[it.p])?'\nBez pozycji, dla których brak tych danych.':'');
+  $('macros').textContent='Białko: '+fm(tot[0])+'\nWęglowodany: '+fm(tot[2])+'\nTłuszcze: '+fm(tot[1])+(s.items.some(it=>!it.m)?'\nBez pozycji, dla których brak tych danych.':'');
   $('goal').value=s.goal;
   $('empty').hidden=s.items.length>0;
   $('list').replaceChildren(...s.items.map((it,n)=>{
@@ -92,11 +93,12 @@ function render(){
     li.append(d,x); return li;
   }));
 }
-// kcal w 100 g (wartości orientacyjne)
-const P=[['Jajko',143],['Chleb pszenny',265],['Chleb żytni',250],['Bułka',290],['Masło',735],['Oliwa',884],['Mleko 2%',50],['Jogurt naturalny',61],['Twaróg półtłusty',130],['Ser żółty',350],['Pierś z kurczaka (surowa)',110],['Schab (surowy)',170],['Szynka',120],['Łosoś (surowy)',208],['Ryż (suchy)',355],['Makaron (suchy)',360],['Kasza gryczana (sucha)',345],['Płatki owsiane',375],['Ziemniaki (gotowane)',80],['Pomidor',18],['Ogórek',14],['Marchew',41],['Jabłko',52],['Banan',89],['Cukier',400],['Czekolada mleczna',540]];
-// białko, tłuszcz, węglowodany w g na 100 g
-const M=[[12.6,9.5,0.7],[9,3.2,49],[6,1.7,48],[9,3,55],[0.7,82,0.7],[0,100,0],[3.4,2,4.9],[3.5,3.3,4.7],[18,4.7,3.7],[25,27,0.1],[23,1.5,0],[21,10,0],[18,5,1],[20,13,0],[6.7,0.7,79],[12.5,1.5,72],[13,3.4,69],[13,7,60],[2,0.1,18],[0.9,0.2,3.9],[0.7,0.1,3],[0.9,0.2,9.6],[0.3,0.2,14],[1.1,0.3,23],[0,0,100],[7.5,30,59]];
-const info=it=>{const m=M[it.p];if(!m)return 'Brak danych o białku, tłuszczach i węglowodanach dla tej pozycji.';const f=v=>(v*it.g/100).toLocaleString('pl',{maximumFractionDigits:1})+' g';return 'Białko: '+f(m[0])+'\nTłuszcze: '+f(m[1])+'\nWęglowodany: '+f(m[2])};
+const P=typeof PRODUKTY==='undefined'?[]:PRODUKTY;
+if(!P.length)alert('Nie udało się wczytać listy produktów. Sprawdź plik produkty.js.');
+// makro pozycji: [białko, tłuszcze, węglowodany] na 100 g
+const macro=p=>p&&[p[2],p[4],p[3]];
+s.items.forEach(it=>{if(!it.m&&P[it.p])it.m=macro(P[it.p])});
+const info=it=>{const m=it.m;if(!m)return 'Brak danych o białku, tłuszczach i węglowodanach dla tej pozycji.';const f=v=>(v*it.g/100).toLocaleString('pl',{maximumFractionDigits:1})+' g';return 'Białko: '+f(m[0])+'\nTłuszcze: '+f(m[1])+'\nWęglowodany: '+f(m[2])};
 P.forEach(([n],i)=>$('prod').add(new Option(n,i)));
 const calc=()=>{const p=P[$('prod').value],g=+$('grams').value;if($('prod').value)$('kcal').value=g>0?Math.round(p[1]*g/100):''};
 const mode=()=>{const own=!$('prod').value;$('name').hidden=!own;$('name').required=own;$('grams').hidden=own;$('grams').required=!own;$('kcal').readOnly=!own;$('kcal').style.gridColumn=own?'1/-1':'';$('kcal').min=own?1:0;$('grams').value='';$('kcal').value=''};
@@ -106,7 +108,7 @@ $('f').onsubmit=e=>{
   const p=P[$('prod').value], g=+$('grams').value;
   const n=$('prod').value?p[0]+', '+g+' g':$('name').value.trim(), k=Math.round(+$('kcal').value);
   if(!n||!(k>=0))return;
-  s.items.push($('prod').value?{n,k,p:+$('prod').value,g}:{n,k}); save(); e.target.reset(); mode(); render();
+  s.items.push($('prod').value?{n,k,g,m:macro(p)}:{n,k}); save(); e.target.reset(); mode(); render();
 };
 $('goal').onchange=e=>{const g=Math.round(+e.target.value); if(g>0){s.goal=g;save()} render()};
 document.addEventListener('visibilitychange',render);

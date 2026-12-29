@@ -1,0 +1,32 @@
+// Lista produktów. Wartości na 100 g.
+// Kolejność: ['Nazwa', kcal, białko, węglowodany, tłuszcze],
+// Nowy produkt dopisz w nowej linii przed znakiem ];
+// Ułamki pisz z kropką (np. 3.5), a na końcu linii zostaw przecinek.
+const PRODUKTY = [
+  ['Jajko', 143, 12.6, 0.7, 9.5],
+  ['Chleb pszenny', 265, 9, 49, 3.2],
+  ['Chleb żytni', 250, 6, 48, 1.7],
+  ['Bułka', 290, 9, 55, 3],
+  ['Masło', 735, 0.7, 0.7, 82],
+  ['Oliwa', 884, 0, 0, 100],
+  ['Mleko 2%', 50, 3.4, 4.9, 2],
+  ['Jogurt naturalny', 61, 3.5, 4.7, 3.3],
+  ['Twaróg półtłusty', 130, 18, 3.7, 4.7],
+  ['Ser żółty', 350, 25, 0.1, 27],
+  ['Pierś z kurczaka (surowa)', 110, 23, 0, 1.5],
+  ['Schab (surowy)', 170, 21, 0, 10],
+  ['Szynka', 120, 18, 1, 5],
+  ['Łosoś (surowy)', 208, 20, 0, 13],
+  ['Ryż (suchy)', 355, 6.7, 79, 0.7],
+  ['Makaron (suchy)', 360, 12.5, 72, 1.5],
+  ['Kasza gryczana (sucha)', 345, 13, 69, 3.4],
+  ['Płatki owsiane', 375, 13, 60, 7],
+  ['Ziemniaki (gotowane)', 80, 2, 18, 0.1],
+  ['Pomidor', 18, 0.9, 3.9, 0.2],
+  ['Ogórek', 14, 0.7, 3, 0.1],
+  ['Marchew', 41, 0.9, 9.6, 0.2],
+  ['Jabłko', 52, 0.3, 14, 0.2],
+  ['Banan', 89, 1.1, 23, 0.3],
+  ['Cukier', 400, 0, 100, 0],
+  ['Czekolada mleczna', 540, 7.5, 59, 30],
+];
