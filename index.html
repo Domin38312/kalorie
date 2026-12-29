@@ -62,7 +62,8 @@ nav button[aria-current]{background:var(--ink);color:var(--bg)}
 </section>
 <h2>Dodaj posiłek</h2>
 <form id="f">
-<select id="prod" aria-label="Produkt"><option value="">Własny produkt</option></select>
+<input id="q" type="search" placeholder="Szukaj, np. jaj" aria-label="Szukaj produktu lub dania" autocomplete="off" style="grid-column:1/-1">
+<select id="prod" aria-label="Produkt"></select>
 <input id="name" placeholder="Co jesz?" aria-label="Nazwa posiłku" required>
 <input id="grams" type="number" min="1" max="5000" step="any" inputmode="decimal" placeholder="gramy" aria-label="Ilość w gramach" hidden>
 <input id="kcal" type="number" min="1" max="10000" inputmode="numeric" placeholder="kcal" aria-label="Kalorie" required>
@@ -122,15 +123,24 @@ const macro=p=>p&&[p[2],p[4],p[3]];
 s.prods=s.prods||[]; P.push(...s.prods);
 s.items.forEach(it=>{if(!it.m&&P[it.p])it.m=macro(P[it.p])});
 const info=it=>{const m=it.m;if(!m)return 'Brak danych o białku, tłuszczach i węglowodanach dla tej pozycji.';const f=v=>(v*it.g/100).toLocaleString('pl',{maximumFractionDigits:1})+' g';return 'Białko: '+f(m[0])+'\nTłuszcze: '+f(m[1])+'\nWęglowodany: '+f(m[2])};
-P.forEach(([n],i)=>$('prod').add(new Option(n,i)));
 const isP=()=>/^\d+$/.test($('prod').value);
 s.dishes=s.dishes||[];
-const group=document.createElement('optgroup'); group.label='Moje dania';
-const showDishes=()=>{group.replaceChildren(...s.dishes.map((d,i)=>new Option(d[0]+' ('+d[1]+' kcal)','d'+i)));if(s.dishes.length)$('prod').add(group)};
-showDishes();
+const norm=t=>t.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const build=()=>{
+  const q=norm($('q').value.trim()), sel=$('prod'), old=sel.value;
+  const hit=n=>norm(n).includes(q);
+  const prods=P.map((p,i)=>hit(p[0])?new Option(p[0],i):null).filter(Boolean);
+  const dishes=s.dishes.map((d,i)=>hit(d[0])?new Option(d[0]+' ('+d[1]+' kcal)','d'+i):null).filter(Boolean);
+  sel.replaceChildren(...prods);
+  if(dishes.length){const g=document.createElement('optgroup');g.label='Moje dania';g.append(...dishes);sel.append(g)}
+  if(!prods.length&&!dishes.length)sel.add(new Option('Brak wyników',''));
+  if([...sel.options].some(o=>o.value===old))sel.value=old; else sel.selectedIndex=0;
+  return sel.value!==old;
+};
 const calc=()=>{const p=P[$('prod').value],g=+$('grams').value;if(isP())$('kcal').value=g>0?Math.round(p[1]*g/100):''};
-const mode=()=>{const own=!isP();$('name').hidden=!own;$('name').required=own;$('grams').hidden=own;$('grams').required=!own;$('kcal').readOnly=!own;$('kcal').style.gridColumn=own?'1/-1':'';$('kcal').min=own?1:0;$('grams').value='';$('kcal').value='';const d=s.dishes[$('prod').value.slice(1)];$('name').value=own&&d?d[0]:'';if(own&&d)$('kcal').value=d[1]};
-$('prod').onchange=mode; $('grams').oninput=calc; mode();
+const mode=()=>{const own=!isP();$('name').hidden=true;$('name').required=false;$('grams').hidden=own;$('grams').required=!own;$('kcal').readOnly=true;$('kcal').style.gridColumn=own?'1/-1':'';$('kcal').min=own?1:0;$('grams').value='';$('kcal').value='';const d=s.dishes[$('prod').value.slice(1)];$('name').value=own&&d?d[0]:'';if(own&&d)$('kcal').value=d[1]};
+$('prod').onchange=mode; $('grams').oninput=calc; build(); mode();
+$('q').oninput=()=>{if(build())mode()};
 $('f').onsubmit=e=>{
   e.preventDefault(); fresh();
   const p=P[$('prod').value], g=+$('grams').value;
@@ -138,7 +148,7 @@ $('f').onsubmit=e=>{
   if(!n||!(k>=0))return;
   const own=!isP();
   s.items.push(!own?{n,k,g,m:macro(p)}:{n,k});
-  if(own){const i=s.dishes.findIndex(d=>d[0].toLowerCase()===n.toLowerCase());if(i<0)s.dishes.push([n,k]);else s.dishes[i]=[n,k]} save(); showDishes(); e.target.reset(); mode(); render();
+  if(own){const i=s.dishes.findIndex(d=>d[0].toLowerCase()===n.toLowerCase());if(i<0)s.dishes.push([n,k]);else s.dishes[i]=[n,k]} save(); e.target.reset(); build(); mode(); render();
 };
 $('goal').onchange=e=>{const g=Math.round(+e.target.value); if(g>0){s.goal=g;save()} render()};
 document.addEventListener('visibilitychange',render);
@@ -166,7 +176,7 @@ $('add').onsubmit=e=>{
   if(!name||v.some(x=>!(x>=0))||v[0]>900||v.slice(1).some(x=>x>100))return say('Sprawdź dane: kalorie 0–900, pozostałe wartości 0–100 g.');
   if(P.some(p=>p[0].toLowerCase()===name.toLowerCase()))return say('Produkt o tej nazwie już jest na liście.');
   s.prods.push([name,...v]); save();
-  P.push([name,...v]); $('prod').add(new Option(name,P.length-1));
+  P.push([name,...v]); build(); mode();
   e.target.reset(); say('Zapisano. Produkt jest już na liście.');
 };
 </script>
